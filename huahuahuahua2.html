@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>花花作品集 | 插圖委託</title>
+    <!-- 載入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Lucide Icons for aesthetic appeal -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* 使用 Inter 字體 */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* 淺灰色背景 */
+        }
+        /* 定義通用卡片樣式 */
+        .modern-card {
+            box-shadow: 4px 4px 0px 0px #111827; /* 底部陰影 */
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .modern-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 8px 8px 0px 0px #111827;
+        }
+        /* 圖片輪播容器 */
+        .carousel-container {
+            position: relative;
+            height: 100%; 
+            overflow: hidden;
+        }
+        .carousel-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+            border-radius: 0.5rem; /* rounded-lg */
+        }
+        .carousel-image.active {
+            opacity: 1;
+        }
+
+        /* 藝廊 Aspect Ratio Utilities (使用 padding-bottom 技巧) */
+        .ratio-wrapper {
+            width: 100%;
+            height: 0; /* 配合 padding-bottom 技巧 */
+            position: relative;
+            overflow: hidden;
+            border-radius: 0.5rem; /* 匹配圓角 */
+        }
+        .ratio-wrapper img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        /* 圖片 5: 寬:高 = 2:1 (padding-bottom 50%) */
+        .ratio-2x1 { padding-bottom: 50%; } 
+        /* 圖片 6: 寬:高 = 1:1 (padding-bottom 100%) */
+        .ratio-1x1 { padding-bottom: 100%; }
+        /* 圖片 7: 寬:高 = 2:3 (padding-bottom 150%) */
+        .ratio-2x3 { padding-bottom: 150%; }
+        /* 圖片 8: 寬:高 = 3:2 (padding-bottom 66.6667%) */
+        .ratio-3x2 { padding-bottom: 66.6667%; }
+
+        /* 藝廊圖片項目內的 padding */
+        .gallery-item {
+            padding: 0.5rem; /* 確保邊框內仍有顏色緩衝 */
+        }
+    </style>
+    <script>
+        // 定義作品分類數據 (圖片路徑已統一修改為 "assets/images/" 的相對路徑)
+        const categoriesData = [
+            { id: 'q-chibi', title: 'Q版插圖 (Chibi Style)', description: '著重可愛與主題表達，適用於貼圖、周邊或小型裝飾圖。', color: 'bg-teal-300', textColor: 'text-teal-900', icon: 'smile', images: [
+                { url: "assets/images/q-chibi-1.jpg", alt: "Q版插圖範例1" },
+                { url: "assets/images/q-chibi-2.jpg", alt: "Q版插圖範例2" },
+                { url: "assets/images/q-chibi-3.jpg", alt: "Q版插圖範例3" },
+            ]},
+            { id: 'q-portrait', title: 'Q版似顏繪 (Chibi Portrait)', description: '將人物特徵轉化為可愛 Q 版風格，適合禮物或社群頭像。', color: 'bg-yellow-300', textColor: 'text-yellow-900', icon: 'user-check', images: [
+                { url: "assets/images/q-portrait-1.jpg", alt: "Q版似顏繪範例1" },
+                { url: "assets/images/q-portrait-2.jpg", alt: "Q版似顏繪範例2" },
+                
+            ]},
+            { id: 'simple', title: '簡單插圖 (Simple Illustration)', description: '線條簡潔，色彩塊狀分明，適合快速排版或傳達單一概念。', color: 'bg-red-500', textColor: 'text-white', icon: 'pen-tool', images: [
+                { url: "assets/images/simple-1.jpg", alt: "簡單插圖範例1" },
+                { url: "assets/images/simple-2.jpg", alt: "簡單插圖範例2" },
+                { url: "assets/images/simple-3.jpg", alt: "簡單插圖範例3" },
+            ]},
+            { id: 'detailed', title: '精緻插圖 (Detailed Illustration)', description: '注重細節、光影，適用於封面、海報或場景圖。', color: 'bg-sky-400', textColor: 'text-sky-900', icon: 'layers-3', images: [
+                { url: "assets/images/detailed-1.jpg", alt: "精緻插圖範例1" },
+                { url: "assets/images/detailed-2.jpg", alt: "精緻插圖範例2" },
+                { url: "assets/images/detailed-3.jpg", alt: "精緻插圖範例3" },
+            ]},
+        ];
+
+        // --- 核心功能：作品分類輪播邏輯 ---
+
+        /**
+         * 啟動指定類別的圖片輪播。
+         * @param {string} categoryId - 類別的 ID (e.g., 'q-chibi', 'q-portrait')
+         */
+        function startCarousel(categoryId) {
+            const container = document.getElementById(`carousel-${categoryId}`);
+            if (!container) return;
+
+            const images = container.querySelectorAll('.carousel-image');
+            if (images.length === 0) return;
+
+            let currentIndex = 0;
+
+            function showNextImage() {
+                // 移除所有 active 類
+                images.forEach(img => img.classList.remove('active'));
+
+                // 設置下一個 active
+                images[currentIndex].classList.add('active');
+
+                // 更新索引
+                currentIndex = (currentIndex + 1) % images.length;
+            }
+
+            // 初始顯示第一張
+            showNextImage();
+            
+            // 每 3 秒切換一次
+            setInterval(showNextImage, 3000); 
+        }
+
+        /**
+         * 啟動所有分類的輪播。
+         */
+        function startAllCarousels() {
+            categoriesData.forEach(category => startCarousel(category.id));
+        }
+        
+        /**
+         * 導覽列平滑滾動
+         */
+        function scrollToSection(event, targetId) {
+            event.preventDefault();
+            const targetElement = document.getElementById(targetId);
+            if (targetElement) {
+                targetElement.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        // 頁面載入完成後執行
+        window.onload = function() {
+            lucide.createIcons(); // 渲染 Lucide Icons
+            startAllCarousels(); // 啟動所有輪播
+        }
+        
+        /**
+         * 切換行動版選單的顯示/隱藏
+         */
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            // 如果元素存在
+            if (menu) {
+                 // 使用 classList.toggle() 切換 'hidden' 類別
+               menu.classList.toggle('hidden');
+            }
+        }
+
+        /**
+         * 複製電子郵件到剪貼簿
+         * @param {string} emailAddress - 要複製的電子郵件地址
+         */
+        function copyEmailToClipboard(emailAddress) {
+            // 使用創建臨時 input 元素的傳統方法來確保兼容性
+            const tempInput = document.createElement('input');
+            tempInput.value = emailAddress;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            
+            try {
+                // 執行複製命令
+                document.execCommand('copy');
+                showCopyMessage('電子郵件地址已複製！');
+            } catch (err) {
+                console.error('無法複製到剪貼簿: ', err);
+                // 提供替代提示
+                showCopyMessage('請手動複製: ' + emailAddress);
+            }
+            
+            document.body.removeChild(tempInput);
+        }
+
+        /**
+         * 顯示複製成功提示訊息
+         * @param {string} message - 提示內容
+         */
+        function showCopyMessage(message) {
+            const msgElement = document.getElementById('copy-message');
+            msgElement.textContent = message;
+            msgElement.classList.add('show');
+            
+            // 2 秒後隱藏
+            setTimeout(() => {
+                msgElement.classList.remove('show');
+            }, 2000);
+        }
+
+
+        // 頁面載入完成後執行
+        window.onload = function() {
+            lucide.createIcons(); // 渲染 Lucide Icons
+            startAllCarousels(); // 啟動所有輪播
+        }
+
+    </script>
+</head>
+<body class="text-gray-900">
+
+    <!-- 導覽列 (Navigation Bar) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-sm shadow-md">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
+            <h1 class="text-2xl font-extrabold text-sky-600">
+                <a href="#home" onclick="scrollToSection(event, 'home')">花花工作室</a>
+            </h1>
+            <div class="space-x-4 hidden md:flex items-center">
+                
+                <a href="#work" onclick="scrollToSection(event, 'work')" class="text-gray-700 hover:text-red-500 font-semibold transition duration-200">作品分類</a>
+                <a href="#process" onclick="scrollToSection(event, 'process')" class="text-gray-700 hover:text-red-500 font-semibold transition duration-200">委託流程</a>
+                <a href="#gallery" onclick="scrollToSection(event, 'gallery')" class="text-gray-700 hover:text-red-500 font-semibold transition duration-200">精選藝廊</a>
+                <a href="#contact" onclick="scrollToSection(event, 'contact')" class="text-white bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg shadow-md transition duration-200 modern-card">聯絡委託</a>
+            </div>
+            <!-- Mobile Menu Button Placeholder -->
+            <div class="md:hidden">
+                <button aria-label="Menu" 
+                          class="text-gray-700 p-2 rounded-md hover:bg-gray-100"
+                         onclick="toggleMobileMenu()"> 
+                     <i data-lucide="menu"></i>
+                </button>
+            </div>
+        </nav>
+        <!-- 行動版選單內容 (預設隱藏) -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white shadow-lg border-t">
+            <!-- 這裡放置導覽列的所有連結 -->
+            <a href="#work" onclick="scrollToSection(event, 'work')" class="block px-4 py-3 text-gray-800 hover:bg-gray-50 border-b">作品分類</a>
+            <a href="#process" onclick="scrollToSection(event, 'process')" class="block px-4 py-3 text-gray-800 hover:bg-gray-50 border-b">委託流程</a>
+            <a href="#gallery" onclick="scrollToSection(event, 'gallery')" class="block px-4 py-3 text-gray-800 hover:bg-gray-50 border-b">精選藝廊</a>
+            <a href="#contact" onclick="scrollToSection(event, 'contact')" class="block px-4 py-3 text-white bg-red-500 hover:bg-red-600">聯絡委託</a>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- 1. 網頁主視覺 (Hero Section) -->
+        <section id="home" class="pt-16 pb-24 grid md:grid-cols-2 gap-12 items-center">
+            <!-- 文本內容 -->
+            <div>
+                <span class="text-red-500 text-xl font-bold tracking-widest bg-yellow-100 inline-block px-3 py-1 rounded-full border-2 border-red-500 shadow-md mb-4">
+                    HuaHuaHuaHua
+                </span>
+                <h2 class="text-6xl lg:text-7xl font-extrabold leading-tight mb-4">
+                    花花<br>
+                    <span class="text-sky-600">畫畫畫畫</span>
+                </h2>
+                <p class="text-base text-gray-700 mb-8">
+                    收錄一系列插畫作品。<br>
+                    探索所有可能性，期待與您合作！
+                </p>
+                <a href="#work" onclick="scrollToSection(event, 'work')" class="inline-flex items-center px-8 py-3 text-lg font-bold text-white bg-red-500 rounded-lg shadow-xl hover:bg-red-600 transition duration-300">
+                    探索作品集 <i data-lucide="arrow-right" class="w-5 h-5 ml-2"></i>
+                </a>
+            </div>
+            <!-- 主視覺大圖 (Placeholder) -->
+            <div class="relative w-full aspect-square bg-sky-400 rounded-3xl shadow-2xl">
+                <!-- 圖片替換區：主視覺作品 -->
+                <img 
+                    src="assets/img/title.png" 
+                    alt="花花作品集的主視覺插畫" 
+                    class="absolute inset-0 w-full h-full object-cover rounded-3xl border-4 border-gray-900 transform -translate-x-3 -translate-y-3 shadow-xl"
+                    data-image-marker="請替換為主視覺大圖檔案路徑"
+                    onerror="this.onerror=null; this.src='https://placehold.co/800x800/22d3ee/ffffff?text=Main+Visual';"
+                >
+            </div>
+        </section>
+
+        <!-- 2. 作品分類列表 (Artwork Categories) -->
+        <section id="work" class="py-20">
+            <h3 class="text-4xl font-extrabold text-center mb-16">
+                <span class="inline-block bg-yellow-300 px-6 py-2 rounded-full border-4 border-gray-900 shadow-lg">作品分類</span>
+            </h3>
+
+            <!-- === 調整處：md:grid-cols-4 確保桌面版橫排 === -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-6"> 
+                <!-- Q版插圖 (Chibi Style) -->
+                <div class="p-6 bg-teal-300 rounded-xl shadow-lg border-4 border-gray-900 modern-card" id="q-chibi">
+                    <h4 class="text-2xl font-bold mb-4 flex items-center text-teal-900">
+                        <i data-lucide="smile" class="mr-2 w-7 h-7"></i> Q版插圖
+                    </h4>
+                    <p class="mb-6 text-opacity-90 text-gray-700 text-sm">著重可愛與主題表達，適用於貼圖、周邊或小型裝飾圖。</p>
+                    
+                    <!-- Aspect Ratio 調整為 3:4 -->
+                    <div id="carousel-q-chibi" class="relative aspect-[3/4] rounded-lg shadow-xl overflow-hidden">
+                        <!-- 圖片替換區：Q版插圖 1 - 路徑已修改為相對路徑 -->
+                        <img src="assets/img/q-chibi-1.png" alt="Q版插圖範例1" class="carousel-image active" data-image-marker="請替換為 Q版插圖 - 1 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        <!-- 圖片替換區：Q版插圖 2 - 路徑已修改為相對路徑 -->
+                        <img src="assets/img/q-chibi-2.jpg" alt="Q版插圖範例2" class="carousel-image" data-image-marker="請替換為 Q版插圖 - 2 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        <!-- 圖片替換區：Q版插圖 3 - 路徑已修改為相對路徑 -->
+                        <img src="assets/img/q-chibi-3.png" alt="Q版插圖範例3" class="carousel-image" data-image-marker="請替換為 Q版插圖 - 3 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                    </div>
+                </div>
+
+                <!-- Q版似顏繪 (Chibi Portrait) -->
+                <div class="p-6 bg-yellow-300 rounded-xl shadow-lg border-4 border-gray-900 modern-card" id="q-portrait">
+                    <h4 class="text-2xl font-bold mb-4 flex items-center text-yellow-900">
+                        <i data-lucide="user-check" class="mr-2 w-7 h-7"></i> Q版似顏繪
+                    </h4>
+                    <p class="mb-6 text-opacity-90 text-gray-700 text-sm">將人物特徵轉化為可愛 Q 版風格，適合禮物或社群頭像。</p>
+                    
+                    <!-- Aspect Ratio 調整為 3:4 -->
+                    <div id="carousel-q-portrait" class="relative aspect-[3/4] rounded-lg shadow-xl overflow-hidden">
+                        <!-- 路徑已修改為相對路徑 -->
+                        <img src="assets/img/q-portrait-1.png" alt="Q版似顏繪範例1" class="carousel-image active" data-image-marker="請替換為 Q版似顏繪 - 1 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        <!-- 路徑已修改為相對路徑 -->
+                        <img src="assets/img/q-portrait-2.png" alt="Q版似顏繪範例2" class="carousel-image" data-image-marker="請替換為 Q版似顏繪 - 2 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        
+                    </div>
+                </div>
+
+                <!-- 簡單插圖 (Simple Illustration) -->
+                <div class="p-6 bg-red-500 rounded-xl shadow-lg border-4 border-gray-900 modern-card" id="simple">
+                    <h4 class="text-2xl font-bold mb-4 flex items-center text-white">
+                        <i data-lucide="pen-tool" class="mr-2 w-7 h-7"></i> 簡單插圖
+                    </h4>
+                    <p class="mb-6 text-opacity-90 text-white text-sm">線條簡潔，色彩塊狀分明，適合快速排版或傳達單一概念。</p>
+                    
+                    <!-- Aspect Ratio 調整為 3:4 -->
+                    <div id="carousel-simple" class="relative aspect-[3/4] rounded-lg shadow-xl overflow-hidden">
+                        <!-- 路徑已修改為相對路徑 -->
+                        <img src="assets/img/simple-1.png" alt="簡單插圖範例1" class="carousel-image active" data-image-marker="請替換為 簡單插圖 - 1 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        <!-- 圖片替換區：Q版插圖 2 - 路徑已修改為相對路徑 -->
+                        <img src="assets/img/simple-2.png" alt="簡單插圖範例2" class="carousel-image" data-image-marker="請替換為 簡單插圖 - 2 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        <!-- 圖片替換區：Q版插圖 3 - 路徑已修改為相對路徑 -->
+                        <img src="assets/img/simple-3.png" alt="簡單插圖範例3" class="carousel-image" data-image-marker="請替換為 簡單插圖 - 3 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                    </div>
+                </div>
+
+                <!-- 精緻插圖 (Detailed Illustration) -->
+                <div class="p-6 bg-sky-400 rounded-xl shadow-lg border-4 border-gray-900 modern-card" id="detailed">
+                    <h4 class="text-2xl font-bold mb-4 flex items-center text-sky-900">
+                        <i data-lucide="layers-3" class="mr-2 w-7 h-7"></i> 精緻插圖
+                    </h4>
+                    <p class="mb-6 text-opacity-90 text-gray-700 text-sm">注重細節、光影，適用於封面、海報或場景圖。</p>
+                    
+                    <!-- Aspect Ratio 調整為 3:4 -->
+                    <div id="carousel-detailed" class="relative aspect-[3/4] rounded-lg shadow-xl overflow-hidden">
+                        <!-- 路徑已修改為相對路徑 -->
+                        <img src="assets/img/detailed-1.png" alt="精緻插圖範例1" class="carousel-image active" data-image-marker="請替換為 精緻插圖 - 1 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        <!-- 路徑已修改為相對路徑 -->
+                        <img src="assets/img/detailed-2.jpg" alt="精緻插圖範例2" class="carousel-image" data-image-marker="請替換為 精緻插圖 - 2 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                        <!-- 路徑已修改為相對路徑 -->
+                        <img src="assets/img/detailed-3.png" alt="精緻插圖範例3" class="carousel-image" data-image-marker="請替換為 精緻插圖 - 3 檔案路徑" onerror="this.onerror=null; this.src='https://placehold.co/600x800/94a3b8/ffffff?text=Image+Error';">
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- B. 委託服務流程 (Commission Process) -->
+        <section id="process" class="py-20">
+            <h3 class="text-4xl font-extrabold text-center mb-16">
+                <span class="inline-block bg-red-500 text-white px-6 py-2 rounded-full border-4 border-gray-900 shadow-lg">委託服務流程</span>
+            </h3>
+
+            <div class="grid md:grid-cols-4 gap-8">
+                <!-- 步驟 1 -->
+                <div class="p-6 bg-yellow-300 rounded-xl shadow-lg border-4 border-gray-900 modern-card text-yellow-900 text-center">
+                    <div class="text-4xl font-black mb-3 text-red-600">01</div>
+                    <h4 class="text-2xl font-bold mb-2">需求確認與報價</h4>
+                    <p class="text-sm">請提供您的詳細想法、預算、用途和截止日期。我會根據資訊提供初步報價和時程表。</p>
+                </div>
+                <!-- 步驟 2 -->
+                <div class="p-6 bg-teal-300 rounded-xl shadow-lg border-4 border-gray-900 modern-card text-teal-900 text-center">
+                    <div class="text-4xl font-black mb-3 text-red-600">02</div>
+                    <h4 class="text-2xl font-bold mb-2">簽約與預付訂金</h4>
+                    <p class="text-sm">雙方確認合作細節後簽訂電子合約，並預付 50% 訂金，項目正式啟動。</p>
+                </div>
+                <!-- 步驟 3 -->
+                <div class="p-6 bg-sky-400 rounded-xl shadow-lg border-4 border-gray-900 modern-card text-sky-900 text-center">
+                    <div class="text-4xl font-black mb-3 text-red-600">03</div>
+                    <h4 class="text-2xl font-bold mb-2">草稿與修正</h4>
+                    <p class="text-sm">提交草圖與線稿（含配色參考），提供您 1-2 次修正機會。確認無誤後開始完稿。</p>
+                </div>
+                <!-- 步驟 4 -->
+                <div class="p-6 bg-red-500 rounded-xl shadow-lg border-4 border-gray-900 modern-card text-white text-center">
+                    <div class="text-4xl font-black mb-3 text-white">04</div>
+                    <h4 class="text-2xl font-bold mb-2">完稿交付與結清</h4>
+                    <p class="text-sm">提供低解析度成品確認，結清尾款後，交付高解析度檔案（PNG, JPG, 或 PSD）。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 精選藝廊 (Gallery) -->
+        <section id="gallery" class="py-20 bg-white rounded-xl shadow-2xl p-8 border-4 border-gray-900 full-bleed">
+            <h3 class="text-4xl font-extrabold text-center mb-16">
+                <span class="inline-block bg-sky-400 text-sky-900 px-6 py-2 rounded-full border-4 border-gray-900 shadow-lg">精選藝廊</span>
+            </h3>
+
+            <!-- 替換為單一圖片，並設置相對寬高 -->
+            <div class="flex justify-center items-center">
+                <!-- 移除 max-w-4xl，圖片將盡可能佔滿 full-bleed 容器的寬度 -->
+                <div class="w-full bg-yellow-100">
+                    <!-- 圖片替換區：已排版好的大圖 -->
+                    <img 
+                        src="assets/img/321.png" 
+                        alt="花花作品集精選藝廊排版總覽圖" 
+                        class="w-full h-auto object-cover"
+                        data-image-marker="請替換為您排版好的單一藝廊圖片路徑"
+                        onerror="this.onerror=null; this.src='https://placehold.co/1000x800/fde047/1f2937?text=Your+Full+Gallery+Image+Here';"
+                    >
+                </div>
+            </div>
+        </section>
+        <!-- 4. 聯絡資訊 (Contact) -->
+        <section id="contact" class="py-20">
+            <!-- 設定 email 地址 -->
+            <script>const EMAIL_ADDRESS = "huahuahuahua1116@email.com";</script>
+            <div class="bg-sky-400 p-8 md:p-12 rounded-3xl shadow-2xl border-4 border-gray-900 text-center text-sky-900">
+                <h3 class="text-4xl font-extrabold mb-4">
+                    <span class="inline-block bg-white px-6 py-1 rounded-full shadow-md border-2 border-gray-900">聯絡花花</span>
+                </h3>
+                <p class="text-xl mb-8">
+                    無論是委託合作、商業洽談，或是對作品有任何疑問，都歡迎隨時聯繫我！
+                </p>
+                <div class="max-w-xl mx-auto space-y-4">
+                    <p class="text-2xl font-bold flex items-center justify-center cursor-pointer" onclick="copyEmailToClipboard(EMAIL_ADDRESS)">
+                        <i data-lucide="mail" class="mr-3 w-6 h-6"></i>
+                        <!-- 顯示的 email 文字 -->
+                        <span class="hover:text-red-500 transition duration-200">huahuahuahua1116@email.com</span>
+                    </p>
+                    <p class="text-xl mb-8">
+                    (點擊複製email)
+                    <div class="pt-4">
+                    
+                        <a href="https://docs.google.com/forms/d/e/1FAIpQLSc_pFTarK6615tIMZeYSklAO7lBeeB1GZMl1NQPCrZ8ThcyEQ/viewform" class="inline-block px-8 py-3 text-lg font-bold text-white bg-red-500 rounded-lg shadow-xl hover:bg-red-600 transition duration-300">
+                            前往詢價表單 (Placeholder)
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+      </main>
+
+      <!-- 頁尾 (Footer) -->
+      <footer class="bg-teal-300 mt-20 p-8">
+        <div class="max-w-7xl mx-auto text-center text-teal-900">
+          <p class="mb-4 text-lg font-semibold">© 2025 花花作品集. All Rights Reserved.</p>
+          
+          <!-- 社群平台連結 (Social Media Links) -->
+          <div class="flex justify-center space-x-6">
+            <a href="https://www.instagram.com/huahuahuahua1116?igsh=M3I4dmczZHk3MWJj" class="hover:text-red-500 transition duration-200" aria-label="Instagram">
+              <i data-lucide="instagram" class="w-7 h-7"></i>
+            </a>
+            <a href="https://x.com/stofu1116" class="hover:text-red-500 transition duration-200" aria-label="Twitter/X">
+              <i data-lucide="twitter" class="w-7 h-7"></i>
+            </a>
+            <a href="https://www.facebook.com/share/1GnDA8hwz2/" class="hover:text-red-500 transition duration-200" aria-label="Facebook">
+              <i data-lucide="facebook" class="w-7 h-7"></i>
+            </a>
+          </div>
+        </div>
+      </footer>
+
+</body>
+</html>
